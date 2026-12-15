@@ -1,0 +1,582 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidHexColor(val) {
+      return val is string && val.size() >= 4 && val.size() <= 16 && val.matches('^#[0-9a-fA-F]{3,8}$');
+    }
+
+    function isGroupMember(groupId) {
+      return isSignedIn() && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid));
+    }
+
+    function isGroupOwner(groupId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/groups/$(groupId))
+        && get(/databases/$(database)/documents/groups/$(groupId)).data.ownerId == request.auth.uid;
+    }
+
+    // Validation Blueprints
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'name', 'avatarColor', 'memberSince', 'dailyTargetPages',
+          'reminderTime', 'quranFontSize', 'points', 'pagesRead', 'streak',
+          'lastReadPage', 'lastActiveDate', 'todayPagesVisited', 'dailyDone',
+          'pointsAwardedToday', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'name', 'email', 'avatarColor', 'memberSince', 'dailyTargetPages',
+          'reminderTime', 'quranFontSize', 'points', 'pagesRead', 'streak',
+          'lastReadPage', 'lastActiveDate', 'todayPagesVisited', 'todayRewardedPages',
+          'khatmahPages', 'khatmahCount', 'dismissedNotifIds',
+          'dailyDone', 'pointsAwardedToday', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && (!('email' in data) || (data.email is string && data.email.size() <= 160))
+        && isValidHexColor(data.avatarColor)
+        && data.memberSince is string && data.memberSince.size() >= 1 && data.memberSince.size() <= 40
+        && data.dailyTargetPages is number && data.dailyTargetPages >= 1 && data.dailyTargetPages <= 20
+        && data.reminderTime is string && data.reminderTime.size() >= 4 && data.reminderTime.size() <= 10
+        && data.quranFontSize is number && data.quranFontSize >= 12 && data.quranFontSize <= 48
+        && data.points == 0
+        && data.pagesRead == 0
+        && data.streak == 0
+        && data.lastReadPage is number && data.lastReadPage >= 1 && data.lastReadPage <= 604
+        && isValidDateKey(data.lastActiveDate)
+        && data.todayPagesVisited is list && data.todayPagesVisited.size() == 0
+        && (!('todayRewardedPages' in data) || (
+          data.todayRewardedPages is list
+          && data.todayRewardedPages.size() == 0
+        ))
+        && (!('khatmahPages' in data) || (
+          data.khatmahPages is list
+          && data.khatmahPages.size() <= 604
+          && (data.khatmahPages.size() == 0 || data.khatmahPages[0] is number)
+        ))
+        && (!('khatmahCount' in data) || (data.khatmahCount is number && data.khatmahCount >= 0 && data.khatmahCount <= 10000))
+        && (!('dismissedNotifIds' in data) || (
+          data.dismissedNotifIds is list
+          && data.dismissedNotifIds.size() <= 80
+          && (data.dismissedNotifIds.size() == 0 || (data.dismissedNotifIds[0] is string && data.dismissedNotifIds[0].size() <= 80))
+        ))
+        && data.dailyDone == false
+        && data.pointsAwardedToday == false
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isProgressReset(data) {
+      return data.points == 0
+        && data.pagesRead == 0
+        && data.streak == 0
+        && data.dailyDone == false
+        && data.pointsAwardedToday == false
+        && data.todayPagesVisited.size() == 0
+        && (!('todayRewardedPages' in data) || data.todayRewardedPages.size() == 0);
+    }
+
+    function isCompletingDailyWird(data, prev, userId) {
+      return data.dailyDone == true
+        && data.pointsAwardedToday == true
+        && (data.lastActiveDate != prev.lastActiveDate || (!prev.dailyDone && !prev.pointsAwardedToday))
+        && data.todayPagesVisited.size() >= prev.dailyTargetPages
+        && data.streak == prev.streak + 1
+        && data.points >= prev.points + 50
+        && data.points <= prev.points + 75
+        && data.pagesRead >= prev.pagesRead
+        && data.pagesRead <= prev.pagesRead + 604
+        && existsAfter(/databases/$(database)/documents/users/$(userId)/pointsLog/$('daily-' + data.lastActiveDate));
+    }
+
+    function isRegularUserProgressUpdate(data, prev) {
+      return data.streak == prev.streak
+        && data.points >= prev.points
+        && data.points <= prev.points + 150
+        && data.pagesRead >= prev.pagesRead
+        && data.pagesRead <= prev.pagesRead + 15
+        && (
+          (data.lastActiveDate != prev.lastActiveDate && data.dailyDone == false && data.pointsAwardedToday == false)
+          || (data.lastActiveDate == prev.lastActiveDate && data.dailyDone == prev.dailyDone && data.pointsAwardedToday == prev.pointsAwardedToday)
+        );
+    }
+
+    function isValidUserUpdate(data, prev, userId) {
+      return (!('uid' in data) || (data.uid == userId && data.uid == request.auth.uid))
+        && (!('uid' in prev) || data.uid == prev.uid)
+        && (!('createdAt' in prev) || data.createdAt == prev.createdAt)
+        && data.updatedAt == request.time
+        && data.diff(prev).affectedKeys().hasOnly([
+          'uid', 'name', 'email', 'avatarColor', 'memberSince', 'dailyTargetPages',
+          'reminderTime', 'quranFontSize', 'points', 'pagesRead', 'streak',
+          'lastReadPage', 'lastActiveDate', 'todayPagesVisited',
+          'todayRewardedPages', 'khatmahPages', 'khatmahCount', 'dismissedNotifIds',
+          'dailyDone', 'pointsAwardedToday', 'updatedAt'
+        ])
+        && (!('name' in data) || (data.name is string && data.name.size() >= 1 && data.name.size() <= 80))
+        && (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 160))
+        && (!('avatarColor' in data) || isValidHexColor(data.avatarColor))
+        && (!('dailyTargetPages' in data) || (data.dailyTargetPages is number && data.dailyTargetPages >= 1 && data.dailyTargetPages <= 20))
+        && (!('reminderTime' in data) || (data.reminderTime is string && data.reminderTime.size() >= 4 && data.reminderTime.size() <= 10))
+        && (!('quranFontSize' in data) || (data.quranFontSize is number && data.quranFontSize >= 12 && data.quranFontSize <= 48))
+        && (!('points' in data) || (data.points is number && data.points >= 0 && data.points <= 10000000))
+        && (!('pagesRead' in data) || (data.pagesRead is number && data.pagesRead >= 0 && data.pagesRead <= 1000000))
+        && (!('streak' in data) || (data.streak is number && data.streak >= 0 && data.streak <= 100000))
+        && (!('lastReadPage' in data) || (data.lastReadPage is number && data.lastReadPage >= 1 && data.lastReadPage <= 604))
+        && (!('lastActiveDate' in data) || isValidDateKey(data.lastActiveDate))
+        && (!('todayPagesVisited' in data) || (
+          data.todayPagesVisited is list
+          && data.todayPagesVisited.size() <= 604
+          && (data.todayPagesVisited.size() == 0 || data.todayPagesVisited[0] is number)
+        ))
+        && (!('todayRewardedPages' in data) || (
+          data.todayRewardedPages is list
+          && data.todayRewardedPages.size() <= 604
+          && (data.todayRewardedPages.size() == 0 || data.todayRewardedPages[0] is number)
+        ))
+        && (!('khatmahPages' in data) || (
+          data.khatmahPages is list
+          && data.khatmahPages.size() <= 604
+          && (data.khatmahPages.size() == 0 || data.khatmahPages[0] is number)
+        ))
+        && (!('khatmahCount' in data) || (data.khatmahCount is number && data.khatmahCount >= 0 && data.khatmahCount <= 10000))
+        && (!('dismissedNotifIds' in data) || (
+          data.dismissedNotifIds is list
+          && data.dismissedNotifIds.size() <= 80
+          && (data.dismissedNotifIds.size() == 0 || (data.dismissedNotifIds[0] is string && data.dismissedNotifIds[0].size() <= 80))
+        ))
+        && (!('dailyDone' in data) || data.dailyDone is bool)
+        && (!('pointsAwardedToday' in data) || data.pointsAwardedToday is bool)
+        && (
+          isProgressReset(data)
+          || isCompletingDailyWird(data, prev, userId)
+          || isRegularUserProgressUpdate(data, prev)
+        );
+    }
+
+    function isValidPublicProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'avatarLetter', 'avatarColor',
+          'points', 'pagesRead', 'streak', 'dailyDone', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'avatarLetter', 'avatarColor',
+          'points', 'pagesRead', 'streak', 'dailyDone', 'updatedAt'
+        ])
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.avatarLetter is string && data.avatarLetter.size() >= 1 && data.avatarLetter.size() <= 4
+        && isValidHexColor(data.avatarColor)
+        && data.points is number && data.points >= 0 && data.points <= 10000000
+        && data.pagesRead is number && data.pagesRead >= 0 && data.pagesRead <= 1000000
+        && data.streak is number && data.streak >= 0 && data.streak <= 100000
+        && data.dailyDone is bool
+        && (!data.dailyDone || getAfter(/databases/$(database)/documents/users/$(userId)).data.dailyDone == true)
+        && data.points <= getAfter(/databases/$(database)/documents/users/$(userId)).data.points
+        && data.streak <= getAfter(/databases/$(database)/documents/users/$(userId)).data.streak
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicProfileUpdate(data, prev, userId) {
+      return (!('uid' in data) || (data.uid == userId && data.uid == request.auth.uid))
+        && (!('uid' in prev) || data.uid == prev.uid)
+        && data.updatedAt == request.time
+        && data.diff(prev).affectedKeys().hasOnly([
+          'uid', 'displayName', 'avatarLetter', 'avatarColor', 'points',
+          'pagesRead', 'streak', 'dailyDone', 'updatedAt'
+        ])
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80))
+        && (!('avatarLetter' in data) || (data.avatarLetter is string && data.avatarLetter.size() >= 1 && data.avatarLetter.size() <= 4))
+        && (!('avatarColor' in data) || isValidHexColor(data.avatarColor))
+        && (!('points' in data) || (data.points is number && data.points >= 0 && data.points <= 10000000))
+        && (!('pagesRead' in data) || (data.pagesRead is number && data.pagesRead >= 0 && data.pagesRead <= 1000000))
+        && (!('streak' in data) || (data.streak is number && data.streak >= 0 && data.streak <= 100000))
+        && (!('dailyDone' in data) || data.dailyDone is bool)
+        && (
+          (data.dailyDone == prev.dailyDone && data.points == prev.points && data.streak == prev.streak)
+          || (
+            (!data.dailyDone || getAfter(/databases/$(database)/documents/users/$(userId)).data.dailyDone == true)
+            && data.points <= getAfter(/databases/$(database)/documents/users/$(userId)).data.points
+            && data.streak <= getAfter(/databases/$(database)/documents/users/$(userId)).data.streak
+          )
+        );
+    }
+
+    function isValidPointsLogItem(data, userId, entryId) {
+      return data.keys().hasAll(['uid', 'title', 'pointsDelta', 'dateLabel', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'title', 'pointsDelta', 'dateLabel', 'createdAt'])
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.pointsDelta is number && data.pointsDelta >= 0 && data.pointsDelta <= 1000
+        && data.dateLabel is string && data.dateLabel.size() >= 1 && data.dateLabel.size() <= 40
+        && data.createdAt is timestamp
+        && (
+          (
+            entryId.matches('^daily-[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && data.pointsDelta == 50
+            && getAfter(/databases/$(database)/documents/users/$(userId)).data.dailyDone == true
+            && getAfter(/databases/$(database)/documents/users/$(userId)).data.pointsAwardedToday == true
+            && getAfter(/databases/$(database)/documents/users/$(userId)).data.todayPagesVisited.size() >= getAfter(/databases/$(database)/documents/users/$(userId)).data.dailyTargetPages
+          )
+          || (
+            entryId.matches('^daily-bonus-[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && data.pointsDelta == 25
+            && getAfter(/databases/$(database)/documents/users/$(userId)).data.dailyDone == true
+            && getAfter(/databases/$(database)/documents/users/$(userId)).data.streak % 7 == 0
+          )
+          || (
+            entryId.matches('^pg-[0-9]{4}-[0-9]{2}-[0-9]{2}-p[0-9]{1,3}$')
+            && data.pointsDelta == 10
+          )
+        );
+    }
+
+    function isValidSunanLog(data, userId, dateKey) {
+      return data.keys().hasAll(['uid', 'dateKey', 'completedIds', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'dateKey', 'completedIds', 'updatedAt'])
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.dateKey == dateKey
+        && isValidDateKey(data.dateKey)
+        && data.completedIds is list
+        && data.completedIds.size() <= 5
+        && (data.completedIds.size() == 0 || (data.completedIds[0] is string && data.completedIds[0].size() <= 24))
+        && data.completedIds.hasOnly([
+          'fajr_before', 'dhuhr_before', 'dhuhr_after', 'maghrib_after', 'isha_after'
+        ])
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserGroupRef(data, groupId) {
+      return data.keys().hasAll(['groupId', 'joinedAt'])
+        && data.keys().hasOnly(['groupId', 'joinedAt'])
+        && data.groupId == groupId
+        && isValidId(data.groupId)
+        && data.joinedAt is timestamp;
+    }
+
+    function isValidQuranGroup(data, groupId) {
+      return data.keys().hasAll([
+          'id', 'name', 'inviteCode', 'ownerId', 'dailyPages',
+          'reminderTimeLabel', 'durationDays', 'accent', 'icon',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'inviteCode', 'ownerId', 'dailyPages',
+          'reminderTimeLabel', 'durationDays', 'accent', 'icon',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id == groupId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.inviteCode is string && data.inviteCode.size() >= 4 && data.inviteCode.size() <= 24 && data.inviteCode.matches('^[A-Z0-9\\-]+$')
+        && isValidId(data.ownerId)
+        && data.dailyPages is number && data.dailyPages >= 1 && data.dailyPages <= 20
+        && data.reminderTimeLabel is string && data.reminderTimeLabel.size() >= 1 && data.reminderTimeLabel.size() <= 40
+        && data.durationDays is number && data.durationDays >= 1 && data.durationDays <= 365
+        && isValidHexColor(data.accent)
+        && data.icon in ['users', 'home', 'briefcase', 'book', 'sunrise']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGroupMember(data, memberId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'avatarLetter', 'avatarColor',
+          'points', 'streak', 'completedToday', 'lastCompletedDate',
+          'joinedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'avatarLetter', 'avatarColor',
+          'points', 'streak', 'completedToday', 'lastCompletedDate',
+          'sunanDate', 'sunanCompleted',
+          'joinedAt', 'updatedAt'
+        ])
+        && data.uid == memberId
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.avatarLetter is string && data.avatarLetter.size() >= 1 && data.avatarLetter.size() <= 4
+        && isValidHexColor(data.avatarColor)
+        && data.points is number && data.points >= 0 && data.points <= 10000000
+        && data.streak is number && data.streak >= 0 && data.streak <= 100000
+        && data.completedToday is bool
+        && data.lastCompletedDate is string && data.lastCompletedDate.size() <= 10
+        && (!('sunanDate' in data) || (data.sunanDate is string && data.sunanDate.size() <= 10))
+        && (!('sunanCompleted' in data) || (
+          data.sunanCompleted is list
+          && data.sunanCompleted.size() <= 5
+          && (data.sunanCompleted.size() == 0 || (data.sunanCompleted[0] is string && data.sunanCompleted[0].size() <= 24))
+          && data.sunanCompleted.hasOnly([
+            'fajr_before', 'dhuhr_before', 'dhuhr_after', 'maghrib_after', 'isha_after'
+          ])
+        ))
+        && data.joinedAt is timestamp
+        && (!data.completedToday || getAfter(/databases/$(database)/documents/users/$(memberId)).data.dailyDone == true)
+        && data.points <= getAfter(/databases/$(database)/documents/users/$(memberId)).data.points
+        && data.streak <= getAfter(/databases/$(database)/documents/users/$(memberId)).data.streak
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGroupMemberUpdate(data, prev, memberId) {
+      return data.uid == memberId
+        && data.uid == request.auth.uid
+        && (!('uid' in prev) || data.uid == prev.uid)
+        && (!('joinedAt' in prev) || data.joinedAt == prev.joinedAt)
+        && data.updatedAt == request.time
+        && data.diff(prev).affectedKeys().hasOnly([
+          'displayName', 'avatarLetter', 'avatarColor', 'points',
+          'streak', 'completedToday', 'lastCompletedDate',
+          'sunanDate', 'sunanCompleted', 'updatedAt'
+        ])
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80))
+        && (!('avatarLetter' in data) || (data.avatarLetter is string && data.avatarLetter.size() >= 1 && data.avatarLetter.size() <= 4))
+        && (!('avatarColor' in data) || isValidHexColor(data.avatarColor))
+        && (!('points' in data) || (data.points is number && data.points >= 0 && data.points <= 10000000))
+        && (!('streak' in data) || (data.streak is number && data.streak >= 0 && data.streak <= 100000))
+        && (!('completedToday' in data) || data.completedToday is bool)
+        && (!('lastCompletedDate' in data) || (data.lastCompletedDate is string && data.lastCompletedDate.size() <= 10))
+        && (!('sunanDate' in data) || (data.sunanDate is string && data.sunanDate.size() <= 10))
+        && (!('sunanCompleted' in data) || (
+          data.sunanCompleted is list
+          && data.sunanCompleted.size() <= 5
+          && data.sunanCompleted.hasOnly([
+            'fajr_before', 'dhuhr_before', 'dhuhr_after', 'maghrib_after', 'isha_after'
+          ])
+        ))
+        && (
+          (data.completedToday == prev.completedToday && data.points == prev.points && data.streak == prev.streak)
+          || (
+            (!data.completedToday || getAfter(/databases/$(database)/documents/users/$(memberId)).data.dailyDone == true)
+            && data.points <= getAfter(/databases/$(database)/documents/users/$(memberId)).data.points
+            && data.streak <= getAfter(/databases/$(database)/documents/users/$(memberId)).data.streak
+          )
+        );
+    }
+
+    function isValidInvite(data) {
+      return data.keys().hasAll(['groupId', 'groupName', 'ownerId', 'createdAt'])
+        && data.keys().hasOnly(['groupId', 'groupName', 'ownerId', 'createdAt'])
+        && isValidId(data.groupId)
+        && data.groupName is string && data.groupName.size() >= 1 && data.groupName.size() <= 80
+        && data.ownerId == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    function isValidGroupMessage(data) {
+      return data.keys().hasAll(['uid', 'senderName', 'senderAvatar', 'senderColor', 'text', 'createdAt'])
+        && data.keys().hasOnly([
+          'uid', 'senderName', 'senderAvatar', 'senderColor', 'text',
+          'replyToId', 'replyToSender', 'replyToText', 'createdAt'
+        ])
+        && data.uid == request.auth.uid
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80
+        && data.senderAvatar is string && data.senderAvatar.size() >= 1 && data.senderAvatar.size() <= 4
+        && isValidHexColor(data.senderColor)
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 500
+        && (!('replyToId' in data) || isValidId(data.replyToId))
+        && (!('replyToSender' in data) || (data.replyToSender is string && data.replyToSender.size() >= 1 && data.replyToSender.size() <= 80))
+        && (!('replyToText' in data) || (data.replyToText is string && data.replyToText.size() >= 1 && data.replyToText.size() <= 200))
+        && data.createdAt is timestamp;
+    }
+
+    // 1. Private User Accounts
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserUpdate(incoming(), existing(), userId);
+      allow delete: if false;
+
+      match /pointsLog/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && isValidPointsLogItem(incoming(), userId, entryId)
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+
+      match /sunanLogs/{dateKey} {
+        allow get: if isValidDateKey(dateKey) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isSignedIn()
+          && isValidDateKey(dateKey)
+          && isOwner(userId)
+          && isValidSunanLog(incoming(), userId, dateKey)
+          && incoming().updatedAt == request.time;
+        allow update: if isSignedIn()
+          && isValidDateKey(dateKey)
+          && isOwner(userId)
+          && isValidSunanLog(incoming(), userId, dateKey)
+          && incoming().uid == existing().uid
+          && incoming().dateKey == existing().dateKey
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['completedIds', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      match /groupRefs/{groupId} {
+        allow get: if isValidId(userId) && isValidId(groupId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(groupId)
+          && isOwner(userId)
+          && isValidUserGroupRef(incoming(), groupId)
+          && incoming().joinedAt == request.time
+          && existsAfter(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid));
+        allow update: if false;
+        allow delete: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(groupId)
+          && isOwner(userId);
+      }
+    }
+
+    // 2. Public Non-PII Leaderboard Profiles
+    match /publicProfiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidPublicProfile(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidPublicProfileUpdate(incoming(), existing(), userId);
+      allow delete: if false;
+    }
+
+    // 3. Challenge Groups & Subcollections
+    match /groups/{groupId} {
+      allow get: if isSignedIn() && isValidId(groupId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(groupId)
+        && isValidQuranGroup(incoming(), groupId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/invites/$(incoming().inviteCode));
+      allow update: if isSignedIn()
+        && isValidId(groupId)
+        && isValidQuranGroup(incoming(), groupId)
+        && existing().ownerId == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().inviteCode == existing().inviteCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'dailyPages', 'reminderTimeLabel', 'durationDays', 'icon', 'accent', 'updatedAt'
+        ]);
+      allow delete: if false;
+
+      match /members/{memberId} {
+        allow get: if isValidId(groupId) && isValidId(memberId) && isGroupMember(groupId);
+        allow list: if isGroupMember(groupId);
+        allow create: if isSignedIn()
+          && isValidId(groupId)
+          && isValidId(memberId)
+          && memberId == request.auth.uid
+          && isValidGroupMember(incoming(), memberId)
+          && incoming().joinedAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/groups/$(groupId))
+          && existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)/groupRefs/$(groupId));
+        allow update: if isSignedIn()
+          && isValidId(groupId)
+          && isValidId(memberId)
+          && memberId == request.auth.uid
+          && isGroupMember(groupId)
+          && isValidGroupMemberUpdate(incoming(), existing(), memberId);
+        allow delete: if isSignedIn()
+          && isValidId(groupId)
+          && isValidId(memberId)
+          && (memberId == request.auth.uid || isGroupOwner(groupId));
+      }
+
+      match /cheers/{cheerId} {
+        allow read, write: if false;
+      }
+
+      match /messages/{messageId} {
+        allow get: if isValidId(groupId) && isValidId(messageId) && isGroupMember(groupId);
+        allow list: if isGroupMember(groupId);
+        allow create: if isSignedIn()
+          && isValidId(groupId)
+          && isValidId(messageId)
+          && isGroupMember(groupId)
+          && isValidGroupMessage(incoming())
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isSignedIn()
+          && isValidId(groupId)
+          && isValidId(messageId)
+          && isGroupMember(groupId)
+          && (existing().uid == request.auth.uid || isGroupOwner(groupId));
+      }
+    }
+
+    // 4. Invite Code Lookup
+    match /invites/{inviteCode} {
+      allow get: if isSignedIn() && isValidId(inviteCode);
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(inviteCode)
+        && isValidInvite(incoming())
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/groups/$(incoming().groupId));
+      allow update: if false;
+      allow delete: if isSignedIn()
+        && isValidId(inviteCode)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

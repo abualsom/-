@@ -1,0 +1,6 @@
+{
+  "name": "نتحدى بقرآننا",
+  "description": "رفيق يومي للمواظبة على تلاوة القرآن الكريم في مجموعات تحدٍ هادئة مع متابعة الورد اليومي، المصحف العثماني الموثوق، ولوحات الصدارة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

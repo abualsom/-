@@ -1,0 +1,307 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root,
+  [data-theme="light"] {
+    --font-sans: 'Cairo', system-ui, -apple-system, sans-serif;
+    --font-quran: 'Amiri', 'Scheherazade New', serif;
+
+    --bg-canvas: #FBF8F0;
+    --bg-surface: #FFFDF8;
+    --bg-surface-elevated: #FFFFFF;
+    --bg-subtle: #F6F4EC;
+    --bg-hover: #EEF1ED;
+    --bg-accent-soft: #E4F1EC;
+    --bg-accent-soft-hover: #D5EBE2;
+    --bg-gold-soft: #FFF3D7;
+    --bg-gold-tint: #FFF9EA;
+    --bg-gold-hover: #FFEDC4;
+    --bg-coral-soft: #FFF0E9;
+    --bg-danger-soft: #FFF5F2;
+    --bg-danger-hover: #FFE8E2;
+    --bg-track: #E7EEE9;
+
+    --border-subtle: #E5EAE5;
+    --border-divider: #EEF1ED;
+    --border-accent: #C8E1D7;
+    --border-gold: #F1DFB6;
+    --border-danger: #F3D5CE;
+
+    --text-primary: #19312C;
+    --text-secondary: #6F817C;
+    --text-muted: #8C9B95;
+    --text-accent: #0F6B58;
+    --text-accent-strong: #083F36;
+    --text-gold: #8C6823;
+    --text-gold-bright: #D9A441;
+    --text-danger: #D76E58;
+
+    --accent: #0F6B58;
+    --accent-hover: #083F36;
+    --accent-fg: #FFFFFF;
+    --danger: #D76E58;
+    --danger-hover: #C25A45;
+    --avatar-ink: #083F36;
+    --hero-bg: #0F6B58;
+    --hero-deep: #083F36;
+    --hero-muted: #C8E4D5;
+    --hero-track: #4C947C;
+    --podium-1-bg: #357D67;
+    --podium-2-bg: #2D6A59;
+    --podium-3-bg: #285D50;
+    --podium-fg: #D8EFE3;
+    --gold-cta: #F6D58D;
+    --gold-cta-hover: #ECC46C;
+    --gold-cta-fg: #083F36;
+    --nav-bg: rgba(255, 253, 248, 0.94);
+
+    --mushaf-backdrop: #FBF8F0;
+    --mushaf-bg: #FFFDF5;
+    --mushaf-border: #DFD2B4;
+    --mushaf-divider: #EFE6D2;
+    --mushaf-text: #19312C;
+    --mushaf-meta: #7A6B4F;
+    --mushaf-pill-bg: #F5ECD4;
+    --mushaf-pill-text: #7D5A1C;
+    --mushaf-header-bg: #F5EEDB;
+    --mushaf-header-text: #083F36;
+    --mushaf-ayah-num: #0F6B58;
+    --mushaf-img-filter: none;
+  }
+
+  [data-theme="emerald-night"] {
+    --bg-canvas: #081210;
+    --bg-surface: #0F1E1B;
+    --bg-surface-elevated: #142723;
+    --bg-subtle: #162B26;
+    --bg-hover: #1C352F;
+    --bg-accent-soft: #12372D;
+    --bg-accent-soft-hover: #18473B;
+    --bg-gold-soft: #2D2513;
+    --bg-gold-tint: #231D0F;
+    --bg-gold-hover: #382E18;
+    --bg-coral-soft: #2E1B16;
+    --bg-danger-soft: #311A18;
+    --bg-danger-hover: #42221F;
+    --bg-track: #1C352F;
+
+    --border-subtle: #203A33;
+    --border-divider: #1A312B;
+    --border-accent: #275A4B;
+    --border-gold: #544320;
+    --border-danger: #60312C;
+
+    --text-primary: #EDF5F2;
+    --text-secondary: #A1BCB3;
+    --text-muted: #7C9990;
+    --text-accent: #45C49E;
+    --text-accent-strong: #77DFBE;
+    --text-gold: #EAC774;
+    --text-gold-bright: #F2CE7A;
+    --text-danger: #F08B77;
+
+    --accent: #188B6E;
+    --accent-hover: #1EA482;
+    --accent-fg: #FFFFFF;
+    --danger: #D76E58;
+    --danger-hover: #E07D68;
+    --avatar-ink: #08231D;
+    --hero-bg: #0E4E3F;
+    --hero-deep: #0A382E;
+    --hero-muted: #CBE7DA;
+    --hero-track: #266F5C;
+    --podium-1-bg: #1B6B56;
+    --podium-2-bg: #155847;
+    --podium-3-bg: #114739;
+    --podium-fg: #D8EFE3;
+    --gold-cta: #EAC774;
+    --gold-cta-hover: #DFB95E;
+    --gold-cta-fg: #08231D;
+    --nav-bg: rgba(15, 30, 27, 0.94);
+
+    --mushaf-backdrop: #081210;
+    --mushaf-bg: #0C1A17;
+    --mushaf-border: #214239;
+    --mushaf-divider: #19322C;
+    --mushaf-text: #F0EDE2;
+    --mushaf-meta: #9CB9AF;
+    --mushaf-pill-bg: #17362E;
+    --mushaf-pill-text: #EAC774;
+    --mushaf-header-bg: #132B24;
+    --mushaf-header-text: #77DFBE;
+    --mushaf-ayah-num: #45C49E;
+    --mushaf-img-filter: invert(1) sepia(0.18) brightness(0.92) contrast(1.06);
+  }
+
+  [data-theme="midnight-slate"] {
+    --bg-canvas: #080E1B;
+    --bg-surface: #0F192D;
+    --bg-surface-elevated: #15223B;
+    --bg-subtle: #162440;
+    --bg-hover: #1E3052;
+    --bg-accent-soft: #152D57;
+    --bg-accent-soft-hover: #1C3A6E;
+    --bg-gold-soft: #2A2316;
+    --bg-gold-tint: #211C12;
+    --bg-gold-hover: #362D1D;
+    --bg-coral-soft: #2D1B1C;
+    --bg-danger-soft: #311B1F;
+    --bg-danger-hover: #412329;
+    --bg-track: #1D2D4C;
+
+    --border-subtle: #223557;
+    --border-divider: #1A2A47;
+    --border-accent: #2C5394;
+    --border-gold: #564525;
+    --border-danger: #633339;
+
+    --text-primary: #EEF3FC;
+    --text-secondary: #9DB1D4;
+    --text-muted: #788EB5;
+    --text-accent: #68A8FF;
+    --text-accent-strong: #9AC6FF;
+    --text-gold: #ECCB7A;
+    --text-gold-bright: #F4D587;
+    --text-danger: #F18E84;
+
+    --accent: #2B6CE6;
+    --accent-hover: #3B7CF5;
+    --accent-fg: #FFFFFF;
+    --danger: #D96B62;
+    --danger-hover: #E57D74;
+    --avatar-ink: #0A162B;
+    --hero-bg: #16336B;
+    --hero-deep: #0F234B;
+    --hero-muted: #CFE0FC;
+    --hero-track: #29529E;
+    --podium-1-bg: #234B96;
+    --podium-2-bg: #1C3D7A;
+    --podium-3-bg: #163061;
+    --podium-fg: #DCE9FF;
+    --gold-cta: #ECCB7A;
+    --gold-cta-hover: #E0BC64;
+    --gold-cta-fg: #0A162B;
+    --nav-bg: rgba(15, 25, 45, 0.94);
+
+    --mushaf-backdrop: #080E1B;
+    --mushaf-bg: #0D1628;
+    --mushaf-border: #233B66;
+    --mushaf-divider: #192B4C;
+    --mushaf-text: #EDF2FA;
+    --mushaf-meta: #9DB1D4;
+    --mushaf-pill-bg: #172B4F;
+    --mushaf-pill-text: #ECCB7A;
+    --mushaf-header-bg: #142544;
+    --mushaf-header-text: #9AC6FF;
+    --mushaf-ayah-num: #68A8FF;
+    --mushaf-img-filter: invert(1) hue-rotate(200deg) brightness(0.93) contrast(1.06);
+  }
+
+  [data-theme="warm-charcoal"] {
+    --bg-canvas: #13100D;
+    --bg-surface: #1D1814;
+    --bg-surface-elevated: #251E19;
+    --bg-subtle: #28211C;
+    --bg-hover: #332A23;
+    --bg-accent-soft: #332415;
+    --bg-accent-soft-hover: #422F1B;
+    --bg-gold-soft: #302614;
+    --bg-gold-tint: #261E10;
+    --bg-gold-hover: #3D311A;
+    --bg-coral-soft: #301D17;
+    --bg-danger-soft: #331B18;
+    --bg-danger-hover: #44241F;
+    --bg-track: #332A23;
+
+    --border-subtle: #3A3027;
+    --border-divider: #2F2720;
+    --border-accent: #6A4B27;
+    --border-gold: #5B4721;
+    --border-danger: #64332C;
+
+    --text-primary: #F5EFE4;
+    --text-secondary: #BCAFA0;
+    --text-muted: #94887A;
+    --text-accent: #EAB354;
+    --text-accent-strong: #F7CE80;
+    --text-gold: #ECC873;
+    --text-gold-bright: #F4D282;
+    --text-danger: #F08D79;
+
+    --accent: #C27A2B;
+    --accent-hover: #D48936;
+    --accent-fg: #FFFFFF;
+    --danger: #D76E58;
+    --danger-hover: #E37E69;
+    --avatar-ink: #1A120B;
+    --hero-bg: #4F3518;
+    --hero-deep: #382510;
+    --hero-muted: #EFE0C8;
+    --hero-track: #7D562A;
+    --podium-1-bg: #7A5326;
+    --podium-2-bg: #61411D;
+    --podium-3-bg: #4D3316;
+    --podium-fg: #F7E8CF;
+    --gold-cta: #ECC873;
+    --gold-cta-hover: #DFB960;
+    --gold-cta-fg: #1A120B;
+    --nav-bg: rgba(29, 24, 20, 0.94);
+
+    --mushaf-backdrop: #13100D;
+    --mushaf-bg: #1B1612;
+    --mushaf-border: #42352A;
+    --mushaf-divider: #302720;
+    --mushaf-text: #F5EFE4;
+    --mushaf-meta: #BCAFA0;
+    --mushaf-pill-bg: #332517;
+    --mushaf-pill-text: #ECC873;
+    --mushaf-header-bg: #2B2118;
+    --mushaf-header-text: #F7CE80;
+    --mushaf-ayah-num: #EAB354;
+    --mushaf-img-filter: invert(1) sepia(0.28) brightness(0.92) contrast(1.05);
+  }
+
+  html {
+    direction: rtl;
+    font-family: var(--font-sans);
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    -webkit-tap-highlight-color: transparent;
+    color-scheme: light;
+    height: 100%;
+    overscroll-behavior-y: none;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    min-height: 100%;
+    min-height: 100dvh;
+    overscroll-behavior-y: none;
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+}
+
+.font-quran {
+  font-family: var(--font-quran);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle horizontal scrollbar hiding for carousels */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

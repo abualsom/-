@@ -1,0 +1,243 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user reading progress, preferences, and account info owned strictly by the authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 160 },
+        "avatarColor": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "memberSince": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "dailyTargetPages": { "type": "number" },
+        "reminderTime": { "type": "string", "minLength": 4, "maxLength": 10 },
+        "quranFontSize": { "type": "number" },
+        "points": { "type": "number" },
+        "pagesRead": { "type": "number" },
+        "streak": { "type": "number" },
+        "lastReadPage": { "type": "number" },
+        "lastActiveDate": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "todayPagesVisited": { "type": "array" },
+        "todayRewardedPages": { "type": "array" },
+        "khatmahPages": { "type": "array" },
+        "khatmahCount": { "type": "number" },
+        "dismissedNotifIds": { "type": "array" },
+        "dailyDone": { "type": "boolean" },
+        "pointsAwardedToday": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "name",
+        "avatarColor",
+        "memberSince",
+        "dailyTargetPages",
+        "reminderTime",
+        "quranFontSize",
+        "points",
+        "pagesRead",
+        "streak",
+        "lastReadPage",
+        "lastActiveDate",
+        "todayPagesVisited",
+        "dailyDone",
+        "pointsAwardedToday",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Non-PII public leaderboard profile visible to signed-in users.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "avatarLetter": { "type": "string", "minLength": 1, "maxLength": 4 },
+        "avatarColor": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "points": { "type": "number" },
+        "pagesRead": { "type": "number" },
+        "streak": { "type": "number" },
+        "dailyDone": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "avatarLetter",
+        "avatarColor",
+        "points",
+        "pagesRead",
+        "streak",
+        "dailyDone",
+        "updatedAt"
+      ]
+    },
+    "PointsLogItem": {
+      "title": "PointsLogItem",
+      "description": "Audit log entry for points earned by the user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "pointsDelta": { "type": "number" },
+        "dateLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "title", "pointsDelta", "dateLabel", "createdAt"]
+    },
+    "SunanLog": {
+      "title": "SunanLog",
+      "description": "Daily confirmed Sunan Rawatib record owned by the user and preserved across days.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "completedIds": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "dateKey", "completedIds", "updatedAt"]
+    },
+    "UserGroupRef": {
+      "title": "UserGroupRef",
+      "description": "Reference to a group the user has joined.",
+      "type": "object",
+      "properties": {
+        "groupId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["groupId", "joinedAt"]
+    },
+    "QuranGroup": {
+      "title": "QuranGroup",
+      "description": "Shared Quran reading challenge group.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "inviteCode": { "type": "string", "minLength": 4, "maxLength": 24, "pattern": "^[A-Z0-9\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dailyPages": { "type": "number" },
+        "reminderTimeLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "durationDays": { "type": "number" },
+        "accent": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "icon": { "type": "string", "enum": ["users", "home", "briefcase", "book", "sunrise"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "name",
+        "inviteCode",
+        "ownerId",
+        "dailyPages",
+        "reminderTimeLabel",
+        "durationDays",
+        "accent",
+        "icon",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GroupMember": {
+      "title": "GroupMember",
+      "description": "Member state inside a Quran challenge group.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "avatarLetter": { "type": "string", "minLength": 1, "maxLength": 4 },
+        "avatarColor": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "points": { "type": "number" },
+        "streak": { "type": "number" },
+        "completedToday": { "type": "boolean" },
+        "lastCompletedDate": { "type": "string", "maxLength": 10 },
+        "sunanDate": { "type": "string", "maxLength": 10 },
+        "sunanCompleted": { "type": "array" },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "avatarLetter",
+        "avatarColor",
+        "points",
+        "streak",
+        "completedToday",
+        "lastCompletedDate",
+        "joinedAt",
+        "updatedAt"
+      ]
+    },
+    "GroupInvite": {
+      "title": "GroupInvite",
+      "description": "Direct invite code lookup document mapping an invite code to its groupId.",
+      "type": "object",
+      "properties": {
+        "groupId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "groupName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["groupId", "groupName", "ownerId", "createdAt"]
+    },
+    "GroupMessage": {
+      "title": "GroupMessage",
+      "description": "Chat message sent by a member inside a challenge group, with optional quoted reply metadata.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "senderAvatar": { "type": "string", "minLength": 1, "maxLength": 4 },
+        "senderColor": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "replyToId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "replyToSender": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "replyToText": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "senderName", "senderAvatar", "senderColor", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account and personal Quran reading state."
+    },
+    "/users/{userId}/pointsLog/{entryId}": {
+      "schema": { "$ref": "#/entities/PointsLogItem" },
+      "description": "User-owned points history audit entries."
+    },
+    "/users/{userId}/sunanLogs/{dateKey}": {
+      "schema": { "$ref": "#/entities/SunanLog" },
+      "description": "User-owned daily confirmed Sunan Rawatib history preserved per date."
+    },
+    "/users/{userId}/groupRefs/{groupId}": {
+      "schema": { "$ref": "#/entities/UserGroupRef" },
+      "description": "List of group IDs the user belongs to."
+    },
+    "/publicProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public non-PII profile summary for the global leaderboard."
+    },
+    "/groups/{groupId}": {
+      "schema": { "$ref": "#/entities/QuranGroup" },
+      "description": "Shared challenge group metadata."
+    },
+    "/groups/{groupId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/GroupMember" },
+      "description": "Group member progress, leaderboard entries, and group-only daily Sunan status."
+    },
+    "/groups/{groupId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/GroupMessage" },
+      "description": "Real-time group chat messages between members."
+    },
+    "/invites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/GroupInvite" },
+      "description": "Invite code lookup table."
+    }
+  }
+}
